@@ -1,0 +1,87 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <ctype.h>
+#define TABLE_SIZE 100
+ typedef struct Node {
+    char word[50];
+    int spam_count;
+    int ham_count;
+    struct Node *next;
+ } Node;
+ Node *hashTable[TABLE_SIZE];
+ int hashFunction(char *word) {
+    int sum = 0;
+    for (int i = 0; word[i]; i++)
+        sum += tolower(word[i]);
+    return sum % TABLE_SIZE;
+ }
+ Node* createNode(char *word, int spam, int ham) {
+    Node *newNode = (Node*)malloc(sizeof(Node));
+    strcpy(newNode->word, word);
+    newNode->spam_count = spam;
+    newNode->ham_count = ham;
+    newNode->next = NULL;
+    return newNode;
+ }
+ void insertWord(char *word, int isSpam) {
+    int index = hashFunction(word);
+    Node *temp = hashTable[index];
+    while (temp != NULL) {
+        if (strcmp(temp->word, word) == 0) {
+            if (isSpam) temp->spam_count++;
+            else temp->ham_count++;
+            return;
+        }
+        temp = temp->next;
+    }
+    Node *newNode = createNode(word, isSpam, !isSpam);
+    newNode->next = hashTable[index];
+    hashTable[index] = newNode;
+ }
+ void processMessage(char *message, int isSpam) {
+    char *token = strtok(message, " ,.!?;");
+    while (token != NULL) {
+        insertWord(token, isSpam);
+        token = strtok(NULL, " ,.!?;");
+    }
+ }
+ float getSpamProbability(char *word) {
+    int index = hashFunction(word);
+    Node *temp = hashTable[index];
+    while (temp != NULL) {
+        if (strcmp(temp->word, word) == 0) {
+            int total = temp->spam_count + temp->ham_count;
+            return (float)temp->spam_count / total;
+        }
+        temp = temp->next;
+    }
+    return 0.5;
+ }
+ void predictEmail(char *message) {
+    char msg_copy[500];
+    strcpy(msg_copy, message);
+    char *token = strtok(msg_copy, " ,.!?;");
+    float totalProb = 0;
+    int count = 0;
+    while (token != NULL) {
+        totalProb += getSpamProbability(token);
+        count++;
+        token = strtok(NULL, " ,.!?;");
+    }
+    float avgProb = totalProb / count;
+    printf("\nEmail: %s\nSpam Probability: %.2f\n", message, avgProb);
+    if (avgProb > 0.5) printf("Result: SPAM\n");
+    else printf("Result: NOT SPAM\n");
+ }
+ int main() {
+    for (int i = 0; i < TABLE_SIZE; i++) hashTable[i] = NULL;
+    processMessage("Win a free iPhone now", 1);
+    processMessage("Claim your cash prize today", 1);
+    processMessage("Schedule meeting with manager", 0);
+    processMessage("Submit your project report", 0);
+    predictEmail("Free cash offer win money");
+    predictEmail("Submit report to manager");
+    predictEmail("Claim your free prize today");
+    return 0;
+ }
